@@ -1,6 +1,6 @@
 # HiLoFuseNet
 
-PyTorch code for continuous finger-trajectory decoding from high-gamma and low-frequency ECoG features.
+This is the official repository for the paper **“HiLoFuseNet: A Compact High-Gamma and Low-Frequency ECoG Feature Fusion Network for Continuous Finger Trajectory Decoding”**, providing the PyTorch implementation and experiment code.
 
 **The main model in the revised version is `HiLoFuseNet_GatedConcat`**, implemented in `finger_regression/models/nn_regressors.py`.
 
@@ -21,7 +21,7 @@ The revision introduces gated concatenation, comparisons of fusion configuration
 </tr>
 </table>
 
-Each GIF previews the same 60-second interval at 8 fps. Click a preview for its full 25-fps MP4. The LSTM video was encoded from the supplied rendered frames, with transparent PNG pixels composited over white using the hand-avatar tutorial encoder. These are offline decoded trajectories.
+Each GIF previews the same 60-second interval at 8 fps. Click a preview for its full 25-fps MP4.
 
 ## Setup
 
