@@ -31,7 +31,7 @@ import subprocess
 import sys
 
 from torch import nn
-from models.nn_regressors_cross_fusion import build_model
+from models.fusion import build_model
 
 config_path = Path('configs/fusion_gate_vs_concat.json').resolve()
 config = json.loads(config_path.read_text(encoding='utf-8'))

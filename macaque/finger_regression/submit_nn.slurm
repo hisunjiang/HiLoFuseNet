@@ -33,7 +33,7 @@ from pathlib import Path
 
 data_root = Path('../data/RIKEN_monkey/data_preprocessed_wideband')
 sessions = sorted(path.stem for path in data_root.glob('*_1k.mat'))
-decoders = ['HiLoFuseNet_GatedConcat'] # RMN choices: RMN_LSTM_LSTM, RMN_LSTM_BiLSTM
+decoders = ['HiLoFuseNet_GatedConcat']
 lossFuncs = ['mse'] # 'mse'
 seeds = [42] #[42,43,44,45,46]
 win_sizes = [1.0]

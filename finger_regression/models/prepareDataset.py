@@ -11,13 +11,7 @@ HGA_LFS_CONTROLS = {
     'HGALFS_hgaEnv_lfsEnv70': dict(hga_mode='envelope', lfs_mode='envelope', lfs_cutoff=70),
     'HGALFS_hgaWave_lfsWave70': dict(hga_mode='waveform', lfs_mode='waveform', lfs_cutoff=70),
     'HGALFS_hgaWave_lfsEnv70': dict(hga_mode='waveform', lfs_mode='envelope', lfs_cutoff=70),
-    # Historical configurations retain their original meaning and result names.
-    'HGALFS_baseline': dict(hga_mode='envelope', lfs_cutoff=100),
-    'HGALFS_lfs40': dict(hga_mode='envelope', lfs_cutoff=40),
-    'HGALFS_lfs60': dict(hga_mode='envelope', lfs_cutoff=60),
-    'HGALFS_waveform': dict(hga_mode='waveform', lfs_cutoff=100),
-    'HGALFS_lfs70': dict(hga_mode='envelope', lfs_cutoff=70),
-    'HGALFS_waveform_lfs70': dict(hga_mode='waveform', lfs_cutoff=70),
+
 }
 
 class Scaler4D(BaseEstimator, TransformerMixin):
@@ -37,7 +31,7 @@ class Scaler4D(BaseEstimator, TransformerMixin):
         for c in range(nChannel):
             for s in range(nSequence):
                 for b in range(nBand):
-                    values = X[:, c, s, b]   # 所有 epoch 的值
+                    values = X[:, c, s, b]   # Ã¦â€°â‚¬Ã¦Å“â€° epoch Ã§Å¡â€žÃ¥â‚¬Â¼
                     mean = values.mean()
                     std = values.std()
                     std = max(std, self.min_std)
@@ -481,14 +475,14 @@ def _extract_physiologicalBand(data, traj, fs=1000, fs_feat=10, win_size=1.0, ho
 
     # define functional bands
     bands = {
-        "δ": (1.5, 5),
-        "θ": (5, 8),
-        "α": (8, 12),
-        "β1": (12, 24),
-        "β2": (24, 34),
-        "γ1": (34, 60),
-        "γ2": (60, 100),
-        "γ3": (100, 130),
+        "ÃŽÂ´": (1.5, 5),
+        "ÃŽÂ¸": (5, 8),
+        "ÃŽÂ±": (8, 12),
+        "ÃŽÂ²1": (12, 24),
+        "ÃŽÂ²2": (24, 34),
+        "ÃŽÂ³1": (34, 60),
+        "ÃŽÂ³2": (60, 100),
+        "ÃŽÂ³3": (100, 130),
     }
 
     # --- Global Causal Filtering (Pre-calculate all bands) ---
@@ -562,7 +556,7 @@ def select_ecog_features(features, window_len=10, freq_idx=None):
     Parameters
     ----------
     features : ndarray, shape (N, C, T, F)
-        Input feature tensor: trial × channels × time × frequency
+        Input feature tensor: trial Ãƒâ€” channels Ãƒâ€” time Ãƒâ€” frequency
     window_len : int
         Window length for temporal averaging (must divide T).
     freq_idx : list or slice, optional

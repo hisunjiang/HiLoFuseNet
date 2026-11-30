@@ -186,7 +186,7 @@ class UpConvBlock(nn.Module):
         return x
 
 class DeepFingerNet(nn.Module):
-    """the backbone：1D UNet++"""
+    """the backboneÃ¯Â¼Å¡1D UNet++"""
 
     def __init__(self,input_size, num_classes=5, deep_supervision=False):
         super(DeepFingerNet, self).__init__()
@@ -326,34 +326,6 @@ class WaT(nn.Module):
 
         return self.MLPhead(cls_output)
 
-class WaTFi(nn.Module):
-    def __init__(self, nseq, nchan, nfreq, nClass):
-        super().__init__()
-        self.D = 128
-        self.nhead = 4
-        self.nlayer = 2
-        # frequency independent, refer to PatchTST
-        self.encoder = BaseTransformer(patch_len=nseq, input_dim=nchan, d_model=self.D, num_heads=self.nhead, num_layers=self.nlayer)
-        self.MLPhead = nn.Linear(self.D * nfreq, nClass)
-
-    def forward(self, x):
-        # x: (batch, C, T, F)
-        B, C, T, F = x.shape
-
-        x = x.permute(0, 3, 2, 1) # -> [Batch, Freq, Time, Chan]
-
-        # Batch Folding
-        x = x.reshape(B * F, T, C)
-
-        x = self.encoder(x) # -> [B * F, D]
-
-        # Unfold
-        x = x.reshape(B, F, -1) # -> [B, F, D]
-
-        # Concatenate
-        x = x.reshape(B, -1) # -> [B, F*D]
-
-        return self.MLPhead(x)
 
 class WaTEi(nn.Module):
     def __init__(self, nseq, nchan, nfreq, nClass):
@@ -383,52 +355,6 @@ class WaTEi(nn.Module):
         return self.MLPhead(x)
 
 # %% the proposed model
-class HiLoFuseNet(nn.Module):
-    def __init__(self, C, F, lstm_hidden=256, output_size = 1, D = 16, dropout_prob=0.5):
-        super().__init__()
-        self.D = D
-        self.spatialConv = nn.Sequential(
-            Conv2dWithConstraint(F, self.D*F, (C, 1),
-                                 padding=0, bias=False, max_norm=1,
-                                 groups=F),
-            nn.BatchNorm2d(self.D*F),
-            nn.ELU(),
-            nn.Dropout(dropout_prob),
-
-            nn.Conv2d(self.D*F, self.D*F, (1, 20),
-                      padding=(0, 20 // 2), bias=False,
-                      groups=self.D*F),
-            nn.Conv2d(self.D*F, self.D*F, (1, 1), bias=False),
-            nn.BatchNorm2d(self.D*F),
-            nn.ELU(),
-            nn.AvgPool2d((1, 10), stride=10),
-            nn.Dropout(dropout_prob),
-        )
-
-        self.lstm1 = nn.LSTM(self.D*F, lstm_hidden, batch_first=True, bidirectional=False)
-
-        mlp_in = lstm_hidden
-        self.mlp = nn.Sequential(
-            nn.Linear(mlp_in, mlp_in//2),
-            nn.ReLU(),
-            nn.Dropout(dropout_prob),
-            nn.Linear(mlp_in//2, output_size)
-        )
-
-    def forward(self, x):
-        # x: (batch, C, T, F)
-        in_cnn = x
-        in_cnn = in_cnn.permute(0, 3, 1, 2)
-        out_cnn = self.spatialConv(in_cnn)
-
-        in_lstm = out_cnn.squeeze(2)
-        in_lstm = in_lstm.transpose(1, 2)
-        x_lstm, _ = self.lstm1(in_lstm)
-        out_lstm = x_lstm[:, -1, :]
-
-        out = self.mlp(out_lstm)
-
-        return out.squeeze(-1)
 
 class JointConcatGate(nn.Module):
     def __init__(self,D,F=2):
@@ -549,74 +475,7 @@ class HiLoFuseNet_AdaptiveGate(HiLoFuseNet_GatedConcat):
 
 
 # %% ablated versions
-class HiLoFuseNet_woDSConv(nn.Module):
-    def __init__(self, input_size = 100, hidden_size = 256, output_size = 1, num_layers = 1, dropout_prob = 0.5):
-        super().__init__()
-        self.lstm = nn.LSTM(input_size = input_size, hidden_size = hidden_size,
-                            num_layers = num_layers,  batch_first = True)
 
-        mlp_in = hidden_size
-        self.mlp = nn.Sequential(
-            nn.Linear(mlp_in, mlp_in//2),
-            nn.ReLU(),
-            nn.Dropout(dropout_prob),
-            nn.Linear(mlp_in//2, output_size)
-        )
-
-    def forward(self, x):
-        # x: (batch, C, T, F)
-        x = x.permute(0, 2, 1, 3)
-        x = x.reshape(x.size(0), x.size(1), -1)
-        out_lstm, _ = self.lstm(x)
-
-        out_lstm = out_lstm[:, -1, :]
-        out = self.mlp(out_lstm)  # (B, num_classes)
-
-        return out.squeeze(-1)
-
-class HiLoFuseNet_woLSTM(nn.Module):
-    def __init__(self, C, F, output_size = 1, D = 16, dropout_prob=0.5):
-        super().__init__()
-        self.D = D
-        self.spatialConv = nn.Sequential(
-            Conv2dWithConstraint(F, self.D*F, (C, 1),
-                                 padding=0, bias=False, max_norm=1,
-                                 groups=F),
-            nn.BatchNorm2d(self.D*F),
-            nn.ELU(),
-            nn.Dropout(dropout_prob),
-
-            nn.Conv2d(self.D*F, self.D*F, (1, 20),
-                      padding=(0, 20 // 2), bias=False,
-                      groups=self.D*F),
-            nn.Conv2d(self.D*F, self.D*F, (1, 1), bias=False),
-            nn.BatchNorm2d(self.D*F),
-            nn.ELU(),
-            nn.AvgPool2d((1, 10), stride=10),
-            nn.Dropout(dropout_prob),
-
-            # do GAP to adapt MLP
-            nn.AdaptiveAvgPool2d((1, 1)),
-        )
-
-        mlp_in = self.D*F
-        self.mlp = nn.Sequential(
-            nn.Linear(mlp_in, mlp_in//2),
-            nn.ReLU(),
-            nn.Dropout(dropout_prob),
-            nn.Linear(mlp_in//2, output_size)
-        )
-
-    def forward(self, x):
-        # x: (batch, C, T, F)
-        in_cnn = x # self.pool(x)
-        in_cnn = in_cnn.permute(0, 3, 1, 2)
-        out_cnn = self.spatialConv(in_cnn)
-        out_cnn = out_cnn.reshape(out_cnn.size(0), -1)
-
-        out = self.mlp(out_cnn)  # (B, num_classes)
-
-        return out.squeeze(-1)
 
 
 # %% Fusion-position comparisons: input [B, C, T, 2], HGA then LFS.

@@ -31,7 +31,7 @@ import sys
 import json
 from pathlib import Path
 
-config_path = Path(os.environ.get('FUSION_CONFIG', 'configs/fusion_cross_attention.json')).resolve()
+config_path = Path(os.environ.get('FUSION_CONFIG', 'configs/fusion.json')).resolve()
 with config_path.open(encoding='utf-8') as handle:
     config = json.load(handle)
 combinations = list(itertools.product(config['datasets'], config['decoders'], config['seeds']))

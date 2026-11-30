@@ -56,19 +56,19 @@ class BTTR:
                     \STATE \textbf{break}
                 \ENDIF
             \ENDFOR
-            \end{algorithmic} 
+            \end{algorithmic}
             \end{algorithm}
 
         Args:
             X (np.ndarray): Your input tensor (as a multidimensional numpy array)
-            Y (np.ndarray): The output (as a multidimensional numpy array) you want to model. 
+            Y (np.ndarray): The output (as a multidimensional numpy array) you want to model.
                             This output can be 1-dimensional (BTTR), 2-dimensional (Extended BTTR) or higher-dimensional (Generalised BTTR)
             nFactor: The number of blocks that BTTR needs to make
             SNRs (float/int list): list of parameters for use in the updating of the core tensor
             ratios (float/int list): list of parameters for use in pruning of the components
-            useACCoS (bool): Used to select whether or not ACCoS should be used 
+            useACCoS (bool): Used to select whether or not ACCoS should be used
             use_deflate ((bool, bool) tuple): Used to set whether (X, Y) should be deflated during each iteration
-            enforce_rank_1 (bool): Set whether Rank-(L2, . . . , LN , K2, . . . , KM) decomposition (for general purpose) should be used or Rank-(L2, · · · , LN, 1) decomposition (for tensor-matrix or tensor-vector only) should be used
+            enforce_rank_1 (bool): Set whether Rank-(L2, . . . , LN , K2, . . . , KM) decomposition (for general purpose) should be used or Rank-(L2, Â· Â· Â· , LN, 1) decomposition (for tensor-matrix or tensor-vector only) should be used
             score_vector_matrix (bool): Used to set whether the score vector should be created differently (as described in eBTTR paper, only tensor-matrix or tensor-vector)
         """
         if score_vector_matrix: enforce_rank_1 = True
@@ -88,10 +88,10 @@ class BTTR:
                 decomp.deflate(use_deflate, score_vector_matrix)
             else:
                 break
-    
+
     def predict(self, Xtest):
         r"""
-        Once the model is trained – and, hence, :math:`\underline{\mathbf{G}}_{k}`, :math:`\mathbf{P}_k^{(n)}` and :math:`b_k` are computed – the final prediction is obtained as: :math:`\mathbf{y}_{\text{test}} = \mathbf{Tb} = \mathbf{X}_{\text{test(1)}}\mathbf{Wb}` where each column :math:`\mathbf{w}_k = (\mathbf{P}_k^{(n)} \otimes ... \otimes \mathbf{P}_k^{(2)}) vec(\underline{\mathbf{G}}^+_{k})`.
+        Once the model is trained â€“ and, hence, :math:`\underline{\mathbf{G}}_{k}`, :math:`\mathbf{P}_k^{(n)}` and :math:`b_k` are computed â€“ the final prediction is obtained as: :math:`\mathbf{y}_{\text{test}} = \mathbf{Tb} = \mathbf{X}_{\text{test(1)}}\mathbf{Wb}` where each column :math:`\mathbf{w}_k = (\mathbf{P}_k^{(n)} \otimes ... \otimes \mathbf{P}_k^{(2)}) vec(\underline{\mathbf{G}}^+_{k})`.
 
         Args:
             Xtest (np.ndarray): Input tensor (as a multidimensional numpy array). If the tensor is only comprised of a single sample, the dimension needs to be 1 (sample) x ....
@@ -101,7 +101,7 @@ class BTTR:
         for i in range(0, self.nFactor):
             out[i] = Xtest.reshape((Xtest.shape[0], -1), order='F') @ (self.E.model(i+1) @ self.F.model(i+1))
         return out
-    
+
     def getModel(self, factor=None):
         return self.E.model(factor), self.F.model(factor)
 
@@ -109,7 +109,7 @@ class BlockTermTensor:
     r"""
     BlockTermTensor defines the basic block for a Tensor within Block-Term Tensor Regression
     """
-    
+
     def __init__(self, tensor, pseudo_inverse=False, score_vector_matrix=False):
         r"""
         BlockTermTensor defines the basic block for a Tensor within Block-Term Tensor Regression
@@ -135,13 +135,13 @@ class BlockTermTensor:
         core_tensor = tl.tucker_to_tensor((self.tensor, [score_vector_t] + components), transpose_factors=True)
         if deflate: self.tensor = self.tensor - tl.tucker_to_tensor((core_tensor, [score_vector_t] + components))
         """ Precompute the 'model' used to predict in the predict function """
-        if (not self.score_vector_matrix) or (core_tensor_G is None): 
+        if (not self.score_vector_matrix) or (core_tensor_G is None):
             self.models.append(tenalg.kronecker(components, reverse=True) @ self.function(fix_numpy_vector(core_tensor.reshape((-1), order='F'))))  # type: ignore
         else:
             """
                 In the Matlab code the following is used
                 This forms the exact same result
-                This doesn't follow the math as set up in the HOPLS paper 
+                This doesn't follow the math as set up in the HOPLS paper
                 [Higher-Order Partial Least Squares (HOPLS): A Generalized Multi-Linear Regression Method]
                 Only works for rank_1 decomposition (hence the self.score_vector_matrix check)
             """
@@ -158,7 +158,7 @@ class BlockTermTensor:
         W = W.reshape(W.shape[:-1])
         if self.transpose: W = W.T
         return W
-    
+
     def norm(self):
         r"""
         Returns a tensor norm
@@ -185,8 +185,8 @@ class Decomposition:
         \STATE $\mathbf{t} = \mathbf{t} / \lVert\mathbf{t}\lVert_F$
         \STATE $\underline{\mathbf{G}}^{(X)} = \llbracket \underline{\mathbf{X}} ; \mathbf{t}^T, \mathbf{P}^{(2)T},...,\mathbf{P}^{(N)T} \rrbracket$
 
-        \RETURN $\underline{\mathbf{G}}^{(X)}, \mathbf{t}, \{ \mathbf{P}^{(n)} \}^N_{n=2}$ 
-        \end{algorithmic} 
+        \RETURN $\underline{\mathbf{G}}^{(X)}, \mathbf{t}, \{ \mathbf{P}^{(n)} \}^N_{n=2}$
+        \end{algorithmic}
         \end{algorithm}
     """
 
@@ -199,12 +199,12 @@ class Decomposition:
         Args:
             X (BlockTermTensor): Main Input Tensor
             X (BlockTermTensor): Second Input Tensor
-            enforce_rank_1 (bool): Set whether Rank-(L2, . . . , LN , K2, . . . , KM) decomposition (for general purpose) should be used or Rank-(L2, · · · , LN, 1) decomposition (for tensor-matrix or tensor-vector only) should be used
+            enforce_rank_1 (bool): Set whether Rank-(L2, . . . , LN , K2, . . . , KM) decomposition (for general purpose) should be used or Rank-(L2, Â· Â· Â· , LN, 1) decomposition (for tensor-matrix or tensor-vector only) should be used
         """
         self.X, self.Y = X, Y
         self.full_tensor_C = np.array(np.tensordot(self.X.tensor, self.Y.tensor, (0, 0)))
         # rank = np.array(list(self.full_tensor_C.shape)) # Rank-(L2, . . . , LN , K2, . . . , KM)
-        # if enforce_rank_1: rank[len(self.X.tensor.shape)-1:] = 1 # Rank-(L2, · · · , LN, 1)
+        # if enforce_rank_1: rank[len(self.X.tensor.shape)-1:] = 1 # Rank-(L2, Â· Â· Â· , LN, 1)
 
         # Rank-(L2, . . . , LN , K2, . . . , KM)
         rank = list(self.full_tensor_C.shape)
@@ -213,7 +213,7 @@ class Decomposition:
         if enforce_rank_1:
             rank[len(self.X.tensor.shape) - 1:] = [1] * (len(rank) - (len(self.X.tensor.shape) - 1))
 
-        rank = tuple(rank)  # ✅ convert to tuple
+        rank = tuple(rank)  # âœ… convert to tuple
 
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -226,16 +226,16 @@ class Decomposition:
         Args:
             SNRs (float/int list): list of parameters for use in the updating of the core tensor
             ratios (float/int list): list of parameters for use in pruning of the components
-            useACCoS (bool): Used to select whether or not ACCoS should be used 
+            useACCoS (bool): Used to select whether or not ACCoS should be used
         """
         self.core_tensor_G, self.components, optimal, ace_results = optimize_tensor_decomposition(self.X, self.Y, self.full_tensor_C, self.core_tensor_G, self.components, SNRs, ratios, useACCoS)
         return optimal, ace_results
 
     def deflate(self, deflate=(True, True), score_vector_matrix=False):
         r"""
-        Deflate function. 
-        
-        The score vector is constructed. 
+        Deflate function.
+
+        The score vector is constructed.
         The components are divided for X and Y.
         Finally, X and Y are deflated.
 
@@ -248,7 +248,7 @@ class Decomposition:
             score_vector_t = tl.unfold(tl.tucker_to_tensor((self.X.tensor, [None] + self.components[:idx_p]), skip_factor=0, transpose_factors=True),0) @ np.linalg.pinv(fix_numpy_vector(tl.tensor_to_vec(self.core_tensor_G)).T) # type: ignore
             score_vector_t = fix_numpy_vector(score_vector_t / np.linalg.norm(score_vector_t))
         else:
-            # compute svd, select left [0] matrix, select first singular vector 
+            # compute svd, select left [0] matrix, select first singular vector
             score_vector_t = fix_numpy_vector(scipy.linalg.svd(tl.unfold(tl.tucker_to_tensor((self.X.tensor, [None] + self.components[:idx_p]), skip_factor=0, transpose_factors=True),0), full_matrices=False)[0][:,0]) # type: ignore
         self.X.deflate(score_vector_t, self.components[:idx_p], deflate[0], self.core_tensor_G) # type: ignore
         self.Y.deflate(score_vector_t, self.components[idx_p:], deflate[1]) # type: ignore

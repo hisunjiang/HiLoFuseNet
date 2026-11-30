@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 import torch
-from models.nn_regressors_cross_fusion import MODEL_CLASSES,build_model
+from models.fusion import MODEL_CLASSES,build_model
 
 class FusionTests(unittest.TestCase):
     @classmethod
@@ -48,28 +48,6 @@ class FusionTests(unittest.TestCase):
 
 
 
-    def test_retained_gate_formulas_and_alignment(self):
-        from models.nn_regressors_cross_fusion import _half_grid,effective_settings
-        for name in ('HiLoFuseNet_HGA_MultiScaleGatedConcat',):
-            m=self.make(name).eval();x=torch.randn(2,8,200,2)
-            if hasattr(m,'h_filters'):
-                self.assertEqual([f.kernel_size[0] for f in m.h_filters],[11,21,31])
-                self.assertEqual(effective_settings(name,{'temporal_kernels':[11,31]})['temporal_kernels'],[11,21,31])
-                raw=x[:,:,:,0]
-                features=torch.nn.functional.elu(torch.cat([raw]+[f(raw) for f in m.h_filters],1))
-                h=m.h_projection(features)
-                torch.testing.assert_close(h,m.encode_hga(raw))
-            else:
-                h=m.hga(x[:,:,:,0].unsqueeze(1)).squeeze(2)
-            h=torch.nn.functional.avg_pool1d(_half_grid(h),10,10)
-            l=torch.nn.functional.avg_pool1d(m.lfs(x[:,:,:,1].unsqueeze(1)).squeeze(2),10,10)
-            z=torch.cat((h,l),1).unsqueeze(2);g=m.fusion.gate_weights(z)
-            torch.testing.assert_close(m.fused_sequence(x),(z*g).squeeze(2).transpose(1,2))
-            altered=z.clone();altered[:,:,:,4]+=3
-            torch.testing.assert_close(m.fusion(altered)[:,:,:,:4],m.fusion(z)[:,:,:,:4])
-            self.assertFalse(torch.allclose(m.fusion.gate_weights(altered)[:,:,:,4],g[:,:,:,4]))
-            for t in (0,5,201):
-                with self.assertRaises(ValueError):m(torch.randn(2,8,t,2))
 
     def test_default_dimensions_and_stream_gradients(self):
         for name in MODEL_CLASSES:
@@ -159,8 +137,8 @@ class FusionTests(unittest.TestCase):
 
     def test_config_and_all_slurm_tasks(self):
         root=Path(__file__).resolve().parents[1]
-        cfg=json.loads((root/'configs/fusion_cross_attention.json').read_text())
-        self.assertEqual(len(MODEL_CLASSES),7)
+        cfg=json.loads((root/'configs/fusion.json').read_text())
+        self.assertEqual(len(MODEL_CLASSES),4)
         self.assertEqual(cfg['decoders'],['HiLoFuseNet_PreFusion','HiLoFuseNet_GatedConcat','HiLoFuseNet_PostFusion'])
         self.assertNotIn(b'\r',(root/'submit_o5_fusion_nn.slurm').read_bytes())
         script=(root/'submit_o5_fusion_nn.slurm').read_text()
@@ -170,7 +148,7 @@ class FusionTests(unittest.TestCase):
         self.assertNotIn('#SBATCH --mail-user',script)
         code=script.split("<<'PYCODE'\n")[1].rsplit('\nPYCODE',1)[0]
         for i,(ds,name,seed) in enumerate(combos):
-            with patch.dict(os.environ,{'SLURM_ARRAY_TASK_ID':str(i),'FUSION_CONFIG':str(root/'configs/fusion_cross_attention.json')}),patch('subprocess.run') as run,contextlib.redirect_stdout(io.StringIO()):
+            with patch.dict(os.environ,{'SLURM_ARRAY_TASK_ID':str(i),'FUSION_CONFIG':str(root/'configs/fusion.json')}),patch('subprocess.run') as run,contextlib.redirect_stdout(io.StringIO()):
                 exec(compile(code,'slurm','exec'),{})
             command=run.call_args.args[0]
             for flag,value in (('--dataset',ds),('--decoder',name),('--seed',str(seed))):

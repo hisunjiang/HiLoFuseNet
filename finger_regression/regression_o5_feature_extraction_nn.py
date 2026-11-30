@@ -74,7 +74,7 @@ def main():
     parser.add_argument('--save-root', type=Path, default=Path(__file__).resolve().parent / 'results/o5/feature_extraction_1s')
     parser.add_argument('--feature-type', choices=tuple(HGA_LFS_CONTROLS),
                         default='HGALFS_hgaEnv_lfsWave70',
-                        help='HGA/LFS waveform or envelope combinations at 70-Hz LFS; historical controls also supported')
+                        help='HGA/LFS waveform or envelope combinations at 70-Hz LFS')
     args = parser.parse_args()
 
     from models.prepareDataset import Scaler3D, Scaler4D, constructDataset, BatchShuffleSampler, prepare_taskFormatedData, select_ecog_features

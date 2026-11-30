@@ -83,7 +83,7 @@ class TensorData:
         r"""
         Save a Tensor to a python pickle file
 
-        Args: 
+        Args:
             data (): Data to be saved to a pickle file
             filename (str): Pickle file containing the tensors
         """
@@ -95,7 +95,7 @@ class TensorData:
         r"""
         Load a Tensor from a python pickle file
 
-        Args: 
+        Args:
             filename (str): Pickle file containing the tensors
         """
         try:
@@ -233,7 +233,7 @@ class TensorBuilder:
             # signal = np.abs(hilbert(signal))
             out[:,:,i] = signal
         return out
-    
+
     @staticmethod
     def zscore(data, axis=None):
         r"""
@@ -249,7 +249,7 @@ class TensorBuilder:
     def find_first(item, vec):
         r"""
         return the index of the first occurence of item in vec
-        
+
         Args:
             item: item to find in the vector
             vec (np.array): data to search
@@ -298,7 +298,7 @@ class TensorBuilder:
             epochMask[i-int(preActionTime*samplingRate) : i+int(postActionTime*samplingRate)] = 1
             i = i+int(postActionTime*samplingRate)
             start = i+2*samplingRate
-        
+
         target = target[epochMask > 0, :]
         data = data[epochMask > 0, :]
 

@@ -15,7 +15,7 @@ import gc
 
 import json
 from pathlib import Path
-from models.nn_regressors_cross_fusion import (MODEL_CLASSES, MODEL_VERSION, COMMON_KEYS,
+from models.fusion import (MODEL_CLASSES, MODEL_VERSION, COMMON_KEYS,
                                      REPRESENTATION_KEYS, HGA_KEYS, build_model, effective_settings, model_description)
 import hashlib
 
@@ -53,7 +53,7 @@ def seed_worker(worker_id):
 def main():
     # Configuration shared by local runs and the Slurm array.
     config_parser = argparse.ArgumentParser(add_help=False)
-    config_parser.add_argument('--config', type=Path, default=Path(__file__).resolve().parent / 'configs/fusion_cross_attention.json')
+    config_parser.add_argument('--config', type=Path, default=Path(__file__).resolve().parent / 'configs/fusion.json')
     config_args, _ = config_parser.parse_known_args()
     with config_args.config.open(encoding='utf-8') as handle:
         config = json.load(handle)
@@ -83,7 +83,7 @@ def main():
 
     parser.add_argument('--data-root', type=Path, default=Path('../data'),
                         help='Parent of BCIIV and Stanford directories')
-    parser.add_argument('--save-root', type=Path, default=Path(__file__).resolve().parent / 'results/o5/fusion_cross_attention_1s')
+    parser.add_argument('--save-root', type=Path, default=Path(__file__).resolve().parent / 'results/fusion')
     args = parser.parse_args()
     epoches, batch_size = args.epochs, args.batch_size
     if epoches < 1 or batch_size < 1 or not np.isfinite(args.learning_rate) or args.learning_rate <= 0:
@@ -104,7 +104,7 @@ def main():
                         learning_rate=args.learning_rate, feature_fs=feature_fs, win_size=args.win_size,
                         feature_type=args.feature_type, feature_indices=feature_indices)
     source_files = ['models/nn_regressors.py',
-                    'models/nn_regressors_cross_fusion.py',
+                    'models/fusion.py',
                     'models/prepareDataset.py', 'models/nn_train_and_test.py',
                     'models/nn_lossFunc.py', 'regression_o5_fusion_nn.py']
     project_root = Path(__file__).resolve().parent
@@ -306,7 +306,6 @@ def main():
                     feature_type=feature_type, feature_indices=feature_indices, run_id=run_id,
                     config_file=str(args.config), settings=run_settings,
                     selected_checkpoints=selected_checkpoints,
-                    original_reference=(decoder == 'HiLoFuseNet_HGA_TemporalFirst'),
                     fusion_position_reference=(decoder == 'HiLoFuseNet_GatedConcat'),
                     effective_model_settings=effective_settings(decoder, model_settings),
                     architecture=model_description(decoder),

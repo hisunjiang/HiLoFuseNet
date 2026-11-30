@@ -36,7 +36,7 @@ def automatic_correlated_component_selection(X, Y, full_tensor_C, core_tensor_G,
     Args:
         X (np.ndarray): Input tensor
         Y (np.ndarray): Secondary input tensor
-        core_tensor_G (np.ndarray): Core tensor obtained from the tucker decomposition of full_tensor_C 
+        core_tensor_G (np.ndarray): Core tensor obtained from the tucker decomposition of full_tensor_C
         components_P (np.ndarray): Factor matrices obtained from the tucker decomposition of full_tensor_C
     """
     N = X.shape
@@ -45,7 +45,7 @@ def automatic_correlated_component_selection(X, Y, full_tensor_C, core_tensor_G,
 
 def update_G(full_tensor_C, components_P, snr):
     r"""
-    At each iteration, the core tensor :math:`\underline{\mathbf{G}}` is updated using the soft-thresholding rule 
+    At each iteration, the core tensor :math:`\underline{\mathbf{G}}` is updated using the soft-thresholding rule
     as :math:`\underline{\mathbf{G}} = sgn(\underline{\mathbf{G}}) \times max\{abs(\underline{\mathbf{G}}) - \lambda, 0\}`
 
     See the following reference for a full overview of the algorithm:
@@ -69,7 +69,7 @@ def update_G(full_tensor_C, components_P, snr):
     err = np.sum((full_tensor_C - tl.tucker_to_tensor((core_tensor_G, components_P))) ** 2)
     if err > epsilon:
         return core_tensor_G
-    
+
     # Normally repeat until convergence, but put limit on it
     for i in range(0, 100):
         core_tensor_G_h = tl.sign(core_tensor_G) * tl.clip((tl.abs(core_tensor_G) - lambda_h), 0)
@@ -79,7 +79,7 @@ def update_G(full_tensor_C, components_P, snr):
         else:
             lambda_l = lambda_h
             lambda_h = 2 * lambda_h
-    
+
     # Optimal lambda should be between lambda_l and lambda_h
     for i in range(0, 1000):
         lambda_m = (lambda_l + lambda_h) / 2
@@ -89,10 +89,10 @@ def update_G(full_tensor_C, components_P, snr):
             lambda_h = lambda_m
         else:
             lambda_l = lambda_m
-        
+
         if np.abs(lambda_h - lambda_l) < tolerance:
             break
-    
+
     core_tensor_G_l = tl.sign(core_tensor_G) * tl.clip((tl.abs(core_tensor_G) - lambda_l), 0)
     return core_tensor_G_l
 
@@ -105,7 +105,7 @@ def pruning(core_tensor_G, components_P, ratio):
     Yokota, Tatsuya, and Andrzej Cichocki. "Multilinear tensor rank estimation via sparse tucker decomposition." In 2014 Joint 7th International Conference on Soft Computing and Intelligent Systems (SCIS) and 15th International Symposium on Advanced Intelligent Systems (ISIS), pp. 478-483. IEEE, 2014.
 
     Args:
-        core_tensor_G (np.ndarray): Core tensor obtained from the tucker decomposition of full_tensor_C 
+        core_tensor_G (np.ndarray): Core tensor obtained from the tucker decomposition of full_tensor_C
         components_P (np.ndarray): Factor matrices obtained from the tucker decomposition of full_tensor_C
         ratio (float/int): parameter for use in pruning of the components
     """
@@ -153,13 +153,13 @@ def modified_pstd(full_tensor_C, core_tensor_G, components_P, snr, ratio):
             \STATE \textbf{update} $\underline{\mathbf{G}}$ using \textit{SNR}
             \STATE \textbf{prune} $\{ \mathbf{P}^{(n)} \}^N_{n=2}$ and $\underline{\mathbf{G}}$ using $\tau$
         \UNTIL{convergence is reached}
-        \RETURN $\underline{\mathbf{G}}, \{ \mathbf{P}^{(n)} \}^N_{n=2}$ 
+        \RETURN $\underline{\mathbf{G}}, \{ \mathbf{P}^{(n)} \}^N_{n=2}$
         \end{algorithmic}
         \end{algorithm}
 
     Args:
         full_tensor_C (np.ndarray): The mode-1 cross-covariance tensor between X and Y
-        core_tensor_G (np.ndarray): Core tensor obtained from the tucker decomposition of full_tensor_C 
+        core_tensor_G (np.ndarray): Core tensor obtained from the tucker decomposition of full_tensor_C
         components_P (np.ndarray): Factor matrices obtained from the tucker decomposition of full_tensor_C
         snr (float/int): parameter for use in the updating of the core tensor
         ratio (float/int): parameter for use in pruning of the components
@@ -199,19 +199,19 @@ def calculateBIC(full_tensor_C, core_tensor_G, components_P):
     r"""
     .. pcode::
         :linenos:
-        
+
         \begin{algorithm}
         \begin{algorithmic}
         \REQUIRE $\underline{\mathbf{X}} \in \mathbb{R}^{I_1 \times ... \times I_N}, \mathbf{y} \in \mathbb{R}^{I_1 \times 1}$
         \ENSURE $\underline{\mathbf{G}}^{(X)} \in \mathbb{R}^{1 \times R_2 \times ... \times R_N}, \mathbf{t}, \{ \mathbf{P}^{(n)} \}^N_{n=2}$
 
         \RETURN $BIC(\tau, \text{SNR} | \text{SNR}, \tau^*) = \log( \frac{\lVert\underline{\mathbf{C}} - \llbracket \underline{\mathbf{G}}^{(c)} ; \mathbf{P}^{(2)},...,\mathbf{P}^{(N)} \rrbracket\lVert_F}{s}) + \frac{\log(s)}{s} DF$
-        \end{algorithmic} 
+        \end{algorithmic}
         \end{algorithm}
 
     Args:
         full_tensor_C (np.ndarray): The mode-1 cross-covariance tensor between X and Y
-        core_tensor_G (np.ndarray): Core tensor obtained from the tucker decomposition of full_tensor_C 
+        core_tensor_G (np.ndarray): Core tensor obtained from the tucker decomposition of full_tensor_C
         components_P (np.ndarray): Factor matrices obtained from the tucker decomposition of full_tensor_C
     """
     reconstructed = tl.tucker_to_tensor((core_tensor_G, components_P))
@@ -236,7 +236,7 @@ def automatic_component_extraction(full_tensor_C, core_tensor_G, components_P, S
 
         \FOR {$\textit{SNR}_i$ in \textit{SNR}}
             \FOR {$\tau_j$ in $\tau$}
-                \STATE $\underline{\mathbf{G}}, \{ \mathbf{P}^{(n)} \}^N_{n=2}$ = \textit{mPSTD}($\underline{\mathbf{X}}$, $\mathbf{y}$, $\textit{SNR}_i$, $\tau_j$) 
+                \STATE $\underline{\mathbf{G}}, \{ \mathbf{P}^{(n)} \}^N_{n=2}$ = \textit{mPSTD}($\underline{\mathbf{X}}$, $\mathbf{y}$, $\textit{SNR}_i$, $\tau_j$)
                 \STATE \textbf{calculate} BIC value corresponding to $\textit{SNR}_i$ and $\tau_j$ using calculateBIC
             \ENDFOR
             \STATE \textbf{select} $\tau^*$ = $\argmin_{\tau} \text{BIC}(\tau)$
@@ -246,13 +246,13 @@ def automatic_component_extraction(full_tensor_C, core_tensor_G, components_P, S
         \STATE \textbf{select} $\textit{SNR}^*$ = $\argmin_{\textit{SNR}} \text{BIC}(\textit{SNR}, \tau^*)$
         \STATE $\underline{\mathbf{G}}, \{ \mathbf{P}^{(n)} \}^N_{n=2}$ = \textit{mPSTD}($\underline{\mathbf{X}}$, $\mathbf{y}$, $\textit{SNR}^*$, $\tau^*$)
 
-        \RETURN $\underline{\mathbf{G}}^{(X)}, \{ \mathbf{P}^{(n)} \}^N_{n=2}$ 
-        \end{algorithmic} 
+        \RETURN $\underline{\mathbf{G}}^{(X)}, \{ \mathbf{P}^{(n)} \}^N_{n=2}$
+        \end{algorithmic}
         \end{algorithm}
 
     Args:
         full_tensor_C (np.ndarray): The mode-1 cross-covariance tensor between X and Y
-        core_tensor_G (np.ndarray): Core tensor obtained from the tucker decomposition of full_tensor_C 
+        core_tensor_G (np.ndarray): Core tensor obtained from the tucker decomposition of full_tensor_C
         components_P (np.ndarray): Factor matrices obtained from the tucker decomposition of full_tensor_C
         SNRs (float/int list): list of parameters for use in the updating of the core tensor
         ratios (float/int list): list of parameters for use in pruning of the components
@@ -284,7 +284,7 @@ def optimize_tensor_decomposition(X, Y, full_tensor_C, core_tensor_G, components
         X (np.ndarray): Input tensor
         Y (np.ndarray): Secondary input tensor
         full_tensor_C (np.ndarray): The mode-1 cross-covariance tensor between X and Y
-        core_tensor_G (np.ndarray): Core tensor obtained from the tucker decomposition of full_tensor_C 
+        core_tensor_G (np.ndarray): Core tensor obtained from the tucker decomposition of full_tensor_C
         components_P (np.ndarray): Factor matrices obtained from the tucker decomposition of full_tensor_C
         SNRs (float/int list): list of parameters for use in the updating of the core tensor
         ratios (float/int list): list of parameters for use in pruning of the components
@@ -293,4 +293,3 @@ def optimize_tensor_decomposition(X, Y, full_tensor_C, core_tensor_G, components
     core_tensor, components, optimal, ace_results = automatic_component_extraction(full_tensor_C, core_tensor_G, components_P, SNRs, ratios)
     if accos: core_tensor_G, components_P = automatic_correlated_component_selection(X, Y, core_tensor_G, components_P)  # type: ignore
     return core_tensor, components, optimal, ace_results
-    

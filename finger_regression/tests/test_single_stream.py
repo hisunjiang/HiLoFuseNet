@@ -1,7 +1,7 @@
 """Variable-stream GatedConcat tests, including single-stream feature swaps."""
 import unittest
 import torch
-from models.nn_regressors_cross_fusion import build_model
+from models.fusion import build_model
 from models.nn_regressors import JointConcatGate
 
 class VariableStreamTests(unittest.TestCase):
