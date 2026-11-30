@@ -21,7 +21,7 @@ The revision introduces gated concatenation, comparisons of fusion configuration
 </tr>
 </table>
 
-Each GIF previews the same 60-second interval at 8 fps. Click a preview for its full 25-fps MP4. The LSTM video was encoded from the supplied rendered frames. These are offline decoded trajectories.
+Each GIF previews the same 60-second interval at 8 fps. Click a preview for its full 25-fps MP4. The LSTM video was encoded from the supplied rendered frames, with transparent PNG pixels composited over white using the hand-avatar tutorial encoder. These are offline decoded trajectories.
 
 ## Setup
 
