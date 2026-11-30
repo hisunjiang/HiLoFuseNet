@@ -1,22 +1,16 @@
 #!/bin/bash -l
-#SBATCH --cluster wice
-#SBATCH --partition gpu_a100
 #SBATCH --nodes="1"
 #SBATCH --ntasks="4"
 #SBATCH --gpus-per-node="1"
-#SBATCH --mem="64G"
-#SBATCH --time="2:00:00"
-#SBATCH --account="xxxx" 						# <- change here
-#SBATCH --job-name="finger_o5"
-#SBATCH --chdir="/project/" 					# <- change here
-#SBATCH --error="/project/logs/%x.e%A_%a" 		# <- change here
-#SBATCH --output="/project/logs/%x.o%A_%a" 		# <- change here
-#SBATCH --mail-type="END,FAIL,TIME_LIMIT"
-#SBATCH --mail-user="qiang.sun@kuleuven.be" 	# <- change here
-#SBATCH --array=0-25							# <- change here
+#SBATCH --mem="120G"
+#SBATCH --time="6:00:00"
+#SBATCH --job-name="finger_o5_deepfingernet2"
+#SBATCH --error=logs/%x.e%A_%a
+#SBATCH --output=logs/%x.o%A_%a
+#SBATCH --array=0-1
 
-source /xxxx/miniconda/etc/profile.d/conda.sh 	# <- change here
-conda activate decode
+# Activate your Python environment before submitting this job.
+
 
 echo "==================== SLURM/Conda/Python ===================="
 echo "Running on node: $(hostname)"
@@ -35,11 +29,11 @@ import subprocess
 import time
 import numpy as np
 
-datasets = ['BCIIV', 'Stanford'] # 'BCIIV', 'Stanford'
-decoders = ['HiLoFuseNet'] # 'MLP', 'LSTM', 'EEGNet', 'DeepFingerNet', 'CNN_LSTM', 'WaT', 'WaTEi','HiLoFuseNet'
-lossFuncs = ['mse'] # 'mse'
+datasets = ['Stanford'] # 'BCIIV', 'Stanford'
+decoders = ['DeepFingerNet'] # 'MLP', 'LSTM', 'EEGNet', 'DeepFingerNet', 'CNN_LSTM', 'WaT', 'WaTEi','HiLoFuseNet'
+lossFuncs = ['mse'] # 'mse',
 seeds = [42] #[42,43,44,45,46]
-win_sizes = [np.arange(0.4, 3, 0.2)]
+win_sizes = [2.6,2.8] # np.arange(0.4, 3, 0.2) -> np.arange(0.4, 2, 0.2) , np.arange(2, 3, 0.2)
 
 combinations = []
 for ds_name in datasets:
@@ -77,4 +71,3 @@ print(f"==================================================")
 print(f"Task {task_id} completed in: {duration:.2f} minutes")
 print(f"==================================================")
 PYCODE
-

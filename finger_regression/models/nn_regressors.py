@@ -49,12 +49,12 @@ class LSTM(nn.Module):
                 nn.Dropout(dropout_prob),
                 nn.Linear(hidden_size // 2, output_size)
             )
-    
+
         def forward(self, x):
             x = x.permute(0, 2, 1, 3)
             x = x.reshape(x.size(0), x.size(1), -1)
             x, _ = self.lstm(x)
-    
+
             x = x[:, -1, :]
             x = self.mlp(x)
             return x.squeeze(-1)
@@ -293,14 +293,14 @@ class BaseTransformer(nn.Module):
         # x shape: [batch, sequence, feature]
         B, T, _ = x.shape
         x = self.projection(x) # -> [B, T, D]
-        
+
         # add Class Token
         cls_tokens = self.cls_token.expand(B, -1, -1)
         x = torch.cat((cls_tokens, x), dim=1) # -> [B, T + 1, D]
-        
+
         # add positional embedding
         x = x + self.pos_embed
-        
+
         # Transformer encoder
         x = self.transformer(x) # -> [B, T + 1, D]
 
@@ -318,14 +318,14 @@ class WaT(nn.Module):
     def forward(self, x):
         # x: (batch, C, T, F)
         B, C, T, F = x.shape
-        
+
         x = x.permute(0, 2, 1, 3)
         x = x.reshape(B, T, F * C)
-        
+
         cls_output = self.encoder(x) # -> [Batch, d_model]
-        
+
         return self.MLPhead(cls_output)
-        
+
 class WaTFi(nn.Module):
     def __init__(self, nseq, nchan, nfreq, nClass):
         super().__init__()
@@ -339,20 +339,20 @@ class WaTFi(nn.Module):
     def forward(self, x):
         # x: (batch, C, T, F)
         B, C, T, F = x.shape
-        
+
         x = x.permute(0, 3, 2, 1) # -> [Batch, Freq, Time, Chan]
-        
+
         # Batch Folding
         x = x.reshape(B * F, T, C)
-        
+
         x = self.encoder(x) # -> [B * F, D]
-        
+
         # Unfold
         x = x.reshape(B, F, -1) # -> [B, F, D]
-        
+
         # Concatenate
         x = x.reshape(B, -1) # -> [B, F*D]
-        
+
         return self.MLPhead(x)
 
 class WaTEi(nn.Module):
@@ -368,18 +368,18 @@ class WaTEi(nn.Module):
     def forward(self, x):
         # x: (batch, C, T, F)
         B, C, T, F = x.shape
-        
+
         # Batch Folding
         x = x.reshape(B * C, T, F)
-        
+
         x = self.encoder(x) # -> [B * C, D]
-        
+
         # Unfold
         x = x.reshape(B, C, -1) # -> [B, C, D]
-        
+
         # Concatenate
         x = x.reshape(B, -1) # -> [B, C*D]
-        
+
         return self.MLPhead(x)
 
 # %% the proposed model
@@ -424,11 +424,129 @@ class HiLoFuseNet(nn.Module):
         in_lstm = out_cnn.squeeze(2)
         in_lstm = in_lstm.transpose(1, 2)
         x_lstm, _ = self.lstm1(in_lstm)
-        out_lstm = x_lstm[:, -1, :] 
+        out_lstm = x_lstm[:, -1, :]
 
-        out = self.mlp(out_lstm) 
+        out = self.mlp(out_lstm)
 
         return out.squeeze(-1)
+
+class JointConcatGate(nn.Module):
+    def __init__(self,D,F=2):
+        super().__init__()
+        if not isinstance(F, int) or isinstance(F, bool) or F < 1:
+            raise ValueError("F must be a positive integer")
+        self.gate=nn.Linear(F*D,F*D,bias=True)
+        nn.init.normal_(self.gate.weight,std=.01)
+        nn.init.zeros_(self.gate.bias)
+
+    def gate_weights(self,x):
+        return (2*torch.sigmoid(self.gate(x.permute(0,2,3,1)))).permute(0,3,1,2)
+
+    def forward(self,x):
+        return x*self.gate_weights(x)
+
+
+class HiLoFuseNet_GatedConcat(nn.Module):
+    """Symmetric F-stream encoder with gated concatenation and an LSTM.
+
+    Input: B,C,T,F. Each stream produces D features; the gate preserves F*D.
+    F=1 retains within-stream feature gating; inputs carry no modality labels.
+    Branch BN/ELU/dropout remain; no BN or ELU follows the fusion gate.
+    """
+    def __init__(self, C, F=2, D=20, lstm_hidden=256, output_size=5,
+                 dropout_prob=.5, pool_size=10):
+        super().__init__()
+        if not isinstance(F, int) or isinstance(F, bool) or F < 1 or pool_size != 10 or C < 1 or D < 1:
+            raise ValueError('Require positive integer F, positive C,D and pool_size=10')
+        self.F = F
+        self.C = C
+        self.D = D
+        width = F * D
+
+        # Groups=F keeps each input stream spatially independent.
+        spatial = Conv2dWithConstraint(
+            F, width, (C, 1), padding=0, bias=False, max_norm=1, groups=F)
+        branch_bn = nn.BatchNorm2d(width)
+        temporal = nn.Conv2d(
+            width, width, (1, 21), padding=(0, 10), groups=width, bias=False)
+
+        # Reproduce the former implementation's random draw for its discarded
+        # pointwise convolution. This is not a layer or a trainable parameter;
+        # it preserves same-seed LSTM/head/gate initialization across refactors.
+        nn.init.kaiming_uniform_(torch.empty(width, width, 1, 1), a=5 ** .5)
+        lstm = nn.LSTM(width, lstm_hidden, batch_first=True, bidirectional=False)
+        head = nn.Sequential(
+            nn.Linear(lstm_hidden, lstm_hidden // 2),
+            nn.ReLU(),
+            nn.Dropout(dropout_prob),
+            nn.Linear(lstm_hidden // 2, output_size),
+        )
+        gate = JointConcatGate(D, F=F)
+
+        # Identity slots retain historical state_dict keys and pooling indices.
+        # All layers are declared here; no parent network is constructed/edited.
+        self.spatialConv = nn.Sequential(
+            spatial,                           # 0: independent spatial filters
+            branch_bn,                         # 1
+            nn.ELU(),                          # 2
+            nn.Dropout(dropout_prob),           # 3
+            temporal,                          # 4: depthwise temporal filters
+            gate,                              # 5: joint-conditioned feature gains
+            nn.Identity(),                     # 6: no post-fusion BN
+            nn.Identity(),                     # 7: no post-fusion ELU
+            nn.AvgPool2d((1, pool_size), stride=pool_size),
+            nn.Dropout(dropout_prob),
+        )
+        self.lstm1 = lstm
+        self.mlp = head
+
+    def forward(self, x):
+        # B,C,T,F -> B,F,C,T -> B,F*D,1,T -> B,M,F*D.
+        if x.ndim != 4 or x.shape[1] != self.C or x.shape[-1] != self.F:
+            raise ValueError(f'Expected B,{self.C},T,{self.F} input')
+        if x.shape[2] < 10:
+            raise ValueError('Input must contain at least 10 time samples')
+        encoded = self.spatialConv(x.permute(0, 3, 1, 2))
+        sequence = encoded.squeeze(2).transpose(1, 2)
+        temporal, _ = self.lstm1(sequence)
+        return self.mlp(temporal[:, -1, :]).squeeze(-1)
+
+
+class ComplementarySumGate(nn.Module):
+    """Jointly conditioned complementary gate: G*H + (1-G)*L."""
+    def __init__(self, D):
+        super().__init__()
+        self.D = D
+        self.gate = nn.Linear(2 * D, D, bias=True)
+        nn.init.normal_(self.gate.weight, std=.01)
+        nn.init.zeros_(self.gate.bias)
+
+    def gate_weights(self, x):
+        return torch.sigmoid(self.gate(x.permute(0, 2, 3, 1))).permute(0, 3, 1, 2)
+
+    def forward(self, x):
+        hga, lfs = x.split(self.D, dim=1)
+        g = self.gate_weights(x)
+        return g * hga + (1 - g) * lfs
+
+
+class HiLoFuseNet_AdaptiveGate(HiLoFuseNet_GatedConcat):
+    """Current kernel-21 encoder with complementary gated sum instead of concat.
+
+    Both branches and the H->H/2->output head match GatedConcat. Fusion reduces
+    2D to D, so LSTM input width becomes D; hidden width remains H. No post-gate
+    BN/ELU is added. This is not the historical v17 BN/ELU implementation.
+    """
+    def __init__(self, C, F=2, D=20, lstm_hidden=256, output_size=5,
+                 dropout_prob=.5, pool_size=10):
+        if F != 2:
+            raise ValueError('AdaptiveGate requires exactly two streams')
+        super().__init__(C=C, F=F, D=D, lstm_hidden=lstm_hidden,
+                         output_size=output_size, dropout_prob=dropout_prob,
+                         pool_size=pool_size)
+        self.spatialConv[5] = ComplementarySumGate(D)
+        self.lstm1 = nn.LSTM(D, lstm_hidden, batch_first=True, bidirectional=False)
+
 
 # %% ablated versions
 class HiLoFuseNet_woDSConv(nn.Module):
@@ -437,7 +555,7 @@ class HiLoFuseNet_woDSConv(nn.Module):
         self.lstm = nn.LSTM(input_size = input_size, hidden_size = hidden_size,
                             num_layers = num_layers,  batch_first = True)
 
-        mlp_in = hidden_size 
+        mlp_in = hidden_size
         self.mlp = nn.Sequential(
             nn.Linear(mlp_in, mlp_in//2),
             nn.ReLU(),
@@ -455,7 +573,7 @@ class HiLoFuseNet_woDSConv(nn.Module):
         out = self.mlp(out_lstm)  # (B, num_classes)
 
         return out.squeeze(-1)
-        
+
 class HiLoFuseNet_woLSTM(nn.Module):
     def __init__(self, C, F, output_size = 1, D = 16, dropout_prob=0.5):
         super().__init__()
@@ -476,7 +594,7 @@ class HiLoFuseNet_woLSTM(nn.Module):
             nn.ELU(),
             nn.AvgPool2d((1, 10), stride=10),
             nn.Dropout(dropout_prob),
-            
+
             # do GAP to adapt MLP
             nn.AdaptiveAvgPool2d((1, 1)),
         )
@@ -499,3 +617,52 @@ class HiLoFuseNet_woLSTM(nn.Module):
         out = self.mlp(out_cnn)  # (B, num_classes)
 
         return out.squeeze(-1)
+
+
+# %% Fusion-position comparisons: input [B, C, T, 2], HGA then LFS.
+class HiLoFuseNet_PreFusion(HiLoFuseNet_GatedConcat):
+    """Joint HGA/LFS spatial projection, kernel-21 temporal filtering, no gate."""
+    def __init__(self, C, F=2, D=20, lstm_hidden=256, output_size=5,
+                 dropout_prob=.5, pool_size=10):
+        super().__init__(C=C, F=F, D=D, lstm_hidden=lstm_hidden,
+                         output_size=output_size, dropout_prob=dropout_prob,
+                         pool_size=pool_size)
+        self.spatialConv[0] = Conv2dWithConstraint(
+            F, F * D, (C, 1), padding=0, bias=False, max_norm=1, groups=1)
+        self.spatialConv[5] = nn.Identity()
+
+
+class HiLoFuseNet_PostFusion(HiLoFuseNet_GatedConcat):
+    """Independent encoders/pools/LSTMs; concatenate final states for shared MLP.
+
+    Each LSTM has H/2 units, preserving the mid model's H-dimensional head
+    input. This controls readout width, not total parameter count.
+    """
+    def __init__(self, C, F=2, D=20, lstm_hidden=256, output_size=5,
+                 dropout_prob=.5, pool_size=10):
+        if F != 2:
+            raise ValueError('PostFusion requires exactly two streams')
+        if lstm_hidden < 2 or lstm_hidden % 2:
+            raise ValueError('PostFusion requires a positive even lstm_hidden')
+        super().__init__(C=C, F=F, D=D, lstm_hidden=lstm_hidden,
+                         output_size=output_size, dropout_prob=dropout_prob,
+                         pool_size=pool_size)
+        # Grouped spatial and depthwise temporal layers keep streams independent.
+        # BN maintains separate statistics per channel. No gate is retained.
+        self.spatialConv = nn.Sequential(*list(self.spatialConv.children())[:5])
+        self.pool_hga = nn.Sequential(nn.AvgPool2d((1, pool_size), stride=pool_size),
+                                      nn.Dropout(dropout_prob))
+        self.pool_lfs = nn.Sequential(nn.AvgPool2d((1, pool_size), stride=pool_size),
+                                      nn.Dropout(dropout_prob))
+        self.branch_hidden_size = lstm_hidden // 2
+        del self.lstm1
+        self.lstm_hga = nn.LSTM(D, self.branch_hidden_size, batch_first=True)
+        self.lstm_lfs = nn.LSTM(D, self.branch_hidden_size, batch_first=True)
+
+    def forward(self, x):
+        hga, lfs = self.spatialConv(x.permute(0, 3, 1, 2)).split(self.D, dim=1)
+        hga = self.pool_hga(hga).squeeze(2).transpose(1, 2)
+        lfs = self.pool_lfs(lfs).squeeze(2).transpose(1, 2)
+        hga, _ = self.lstm_hga(hga)
+        lfs, _ = self.lstm_lfs(lfs)
+        return self.mlp(torch.cat((hga[:, -1], lfs[:, -1]), dim=-1)).squeeze(-1)

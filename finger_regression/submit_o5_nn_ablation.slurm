@@ -1,22 +1,16 @@
 #!/bin/bash -l
-#SBATCH --cluster wice
-#SBATCH --partition gpu_a100
 #SBATCH --nodes="1"
 #SBATCH --ntasks="4"
 #SBATCH --gpus-per-node="1"
 #SBATCH --mem="64G"
 #SBATCH --time="01:00:00"
-#SBATCH --account="xxxx" 						# <- change here
 #SBATCH --job-name="finger_o5_ablation"
-#SBATCH --chdir="/project/" 					# <- change here
 #SBATCH --error="/project/logs/%x.e%A_%a" 		# <- change here
 #SBATCH --output="/project/logs/%x.o%A_%a" 		# <- change here
-#SBATCH --mail-type="END,FAIL,TIME_LIMIT"
-#SBATCH --mail-user="qiang.sun@kuleuven.be" 	# <- change here
 #SBATCH --array=0-7								# <- change here
 
-source /xxxx/miniconda/etc/profile.d/conda.sh 	# <- change here
-conda activate decode
+# Activate your environment before submission.
+
 
 echo "==================== SLURM/Conda/Python ===================="
 echo "Running on node: $(hostname)"
@@ -37,7 +31,7 @@ import numpy as np
 
 datasets = ['BCIIV', 'Stanford'] # 'BCIIV', 'Stanford'
 decoders = ['HiLoFuseNet_woDSConv','HiLoFuseNet_woLSTM','HiLoFuseNet_HGA','HiLoFuseNet_LFS']
-lossFuncs = ['mse'] # 'mse', 
+lossFuncs = ['mse'] # 'mse',
 seeds = [42] #[42,43,44,45,46]
 win_sizes = [2.8] # np.arange(0.4, 3, 0.2)
 
@@ -77,4 +71,3 @@ print(f"==================================================")
 print(f"Task {task_id} completed in: {duration:.2f} minutes")
 print(f"==================================================")
 PYCODE
-

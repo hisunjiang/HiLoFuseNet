@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv*/
+.idea/
+.ipynb_checkpoints/
+data/
+preprocessed_data/
+logs/
+*.log
+*.pth
+*.pt
+.env

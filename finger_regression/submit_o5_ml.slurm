@@ -1,20 +1,14 @@
 #!/bin/bash -l
-#SBATCH --cluster wice
-#SBATCH --partition batch
 #SBATCH --ntasks="1"
 #SBATCH --mem="64G"
 #SBATCH --time="24:00:00"
-#SBATCH --account="xxxx" 						# <- change here
 #SBATCH --job-name="finger_o5_ml"
-#SBATCH --chdir="/project/" 					# <- change here
 #SBATCH --error="/project/logs/%x.e%A_%a" 		# <- change here
 #SBATCH --output="/project/logs/%x.o%A_%a" 		# <- change here
-#SBATCH --mail-type="END,FAIL,TIME_LIMIT"
-#SBATCH --mail-user="qiang.sun@kuleuven.be" 	# <- change here
 #SBATCH --array=0-155							# <- change here
 
-source /xxxx/miniconda/etc/profile.d/conda.sh 	# <- change here
-conda activate decode
+# Activate your environment before submission.
+
 
 export PYTHONHASHSEED=42
 
@@ -25,7 +19,7 @@ import time
 import numpy as np
 
 datasets_meta = {
-    "BCIIV": ['sub1', 'sub2', 'sub3'], 
+    "BCIIV": ['sub1', 'sub2', 'sub3'],
     "Stanford": ['bp', 'cc', 'ht','jc','jp','mv','wc','wm','zt']
 }
 decoders = ['RF'] # 'PLS',  'NPLS','HOPLS', 'eBTTR', 'RF'

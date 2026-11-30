@@ -64,7 +64,6 @@ def train(loader, model, optimizer, loss_function, device):
 
     return avg_loss, epoch_corr
 
-
 def validation(loader, model, loss_function, device):
     """
     Compute validation loss and Pearson correlation for regression task.
@@ -159,6 +158,28 @@ def test(loader, model, device):
         # single-output regression
         corr, _ = pearsonr(all_preds.squeeze(), all_labels.squeeze())
         epoch_corr.append(corr)
+
+    # epoch_corr = []
+    # if all_preds.dim() == 2 and all_preds.shape[1] > 1:
+    #     # multi-output regression
+    #     num_vars = all_preds.shape[1]
+    #     for i in range(num_vars):
+    #         corr_parts = []
+    #         preds_chunks = torch.chunk(all_preds[:, i], 5)
+    #         labels_chunks = torch.chunk(all_labels[:, i], 5)
+    #         for preds_part, labels_part in zip(preds_chunks, labels_chunks):
+    #             corr, _ = pearsonr(preds_part.cpu().numpy(), labels_part.cpu().numpy())
+    #             corr_parts.append(corr)
+    #         epoch_corr.append(sum(corr_parts) / len(corr_parts))
+    # else:
+    #     # single-output regression
+    #     corr_parts = []
+    #     preds_chunks = torch.chunk(all_preds.squeeze(), 5)
+    #     labels_chunks = torch.chunk(all_labels.squeeze(), 5)
+    #     for preds_part, labels_part in zip(preds_chunks, labels_chunks):
+    #         corr, _ = pearsonr(preds_part.cpu().numpy(), labels_part.cpu().numpy())
+    #         corr_parts.append(corr)
+    #     epoch_corr.append(sum(corr_parts) / len(corr_parts))
 
     return epoch_corr, all_labels, all_preds
 

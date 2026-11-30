@@ -1,0 +1,21 @@
+{
+  "description": "Matched GatedConcat vs DirectConcat; temporal kernel 21; shared dropout",
+  "datasets": ["BCIIV", "Stanford"],
+  "decoders": ["HiLoFuseNet_GatedConcat", "HiLoFuseNet_DirectConcat"],
+  "seeds": [42, 43, 44],
+  "win_size": 1.0,
+  "feature_fs": 200,
+  "model": {
+    "D": 20,
+    "lstm_hidden": 256,
+    "output_size": 5,
+    "dropout_prob": 0.5,
+    "pool_size": 10,
+    "temporal_kernels": [11, 31]
+  },
+  "training": {
+    "epochs": 200,
+    "batch_size": 128,
+    "learning_rate": 0.001
+  }
+}

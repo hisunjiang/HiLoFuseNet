@@ -1,22 +1,16 @@
 #!/bin/bash -l
-#SBATCH --cluster wice
-#SBATCH --partition gpu_a100
 #SBATCH --nodes="1"
 #SBATCH --ntasks="1"
 #SBATCH --gpus-per-node="1"
 #SBATCH --mem="64G"
 #SBATCH --time="00:40:00"
-#SBATCH --account="xxxx" 						# <- change here
 #SBATCH --job-name="finger_o5_hyperparameter"
-#SBATCH --chdir="/project/" 					# <- change here
 #SBATCH --error="/project/logs/%x.e%A_%a" 		# <- change here
 #SBATCH --output="/project/logs/%x.o%A_%a" 		# <- change here
-#SBATCH --mail-type="END,FAIL,TIME_LIMIT"
-#SBATCH --mail-user="qiang.sun@kuleuven.be" 	# <- change here
 #SBATCH --array=0-79							# <- change here
 
-source /xxxx/miniconda/etc/profile.d/conda.sh 	# <- change here
-conda activate decode
+# Activate your environment before submission.
+
 
 echo "==================== SLURM/Conda/Python ===================="
 echo "Running on node: $(hostname)"

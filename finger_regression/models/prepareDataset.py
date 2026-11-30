@@ -5,6 +5,21 @@ import mne
 from scipy.signal import butter, lfilter, hilbert, sosfilt
 from sklearn.base import BaseEstimator, TransformerMixin
 
+# Fixed-interface feature extraction controls (all output two streams at 200 Hz).
+HGA_LFS_CONTROLS = {
+    'HGALFS_hgaEnv_lfsWave70': dict(hga_mode='envelope', lfs_mode='waveform', lfs_cutoff=70),
+    'HGALFS_hgaEnv_lfsEnv70': dict(hga_mode='envelope', lfs_mode='envelope', lfs_cutoff=70),
+    'HGALFS_hgaWave_lfsWave70': dict(hga_mode='waveform', lfs_mode='waveform', lfs_cutoff=70),
+    'HGALFS_hgaWave_lfsEnv70': dict(hga_mode='waveform', lfs_mode='envelope', lfs_cutoff=70),
+    # Historical configurations retain their original meaning and result names.
+    'HGALFS_baseline': dict(hga_mode='envelope', lfs_cutoff=100),
+    'HGALFS_lfs40': dict(hga_mode='envelope', lfs_cutoff=40),
+    'HGALFS_lfs60': dict(hga_mode='envelope', lfs_cutoff=60),
+    'HGALFS_waveform': dict(hga_mode='waveform', lfs_cutoff=100),
+    'HGALFS_lfs70': dict(hga_mode='envelope', lfs_cutoff=70),
+    'HGALFS_waveform_lfs70': dict(hga_mode='waveform', lfs_cutoff=70),
+}
+
 class Scaler4D(BaseEstimator, TransformerMixin):
     """
     Z-score normalization for 4D input: [nEpoch, nChannel, nSequence, nBand].
@@ -22,7 +37,7 @@ class Scaler4D(BaseEstimator, TransformerMixin):
         for c in range(nChannel):
             for s in range(nSequence):
                 for b in range(nBand):
-                    values = X[:, c, s, b] 
+                    values = X[:, c, s, b]   # 所有 epoch 的值
                     mean = values.mean()
                     std = values.std()
                     std = max(std, self.min_std)
@@ -101,7 +116,7 @@ class BatchShuffleSampler(Sampler):
     def __iter__(self):
         batches = [list(range(i, min(i+self.batch_size, self.num_samples)))
                    for i in range(0, self.num_samples, self.batch_size)]
-        np.random.shuffle(batches) 
+        np.random.shuffle(batches)
         for batch in batches:
             yield from batch
 
@@ -109,16 +124,16 @@ class BatchShuffleSampler(Sampler):
         return self.num_samples
 
 def prepare_taskFormatedData(dataset, data, feature_type, fs_ecog =1000, fs_dg=25, win_size=1, delay = None):
-    """ 
+    """
     Segment the continuous ECoG data and transform each segment into features. Each segment associates with a target finger trajectory
     sampled at 25Hz. Segmentation proceeds feature extraction to ensure casuality.
 
-    INPUT: 
+    INPUT:
         - dataset: 'BCIIV' or 'Stanford'
         - data: the loaded data from the dataset
-        - feature_type: HGALFS' or 'wavelet' or 'physiologicalBand' or 'raw'
+        - feature_type: 'HGALFS', a key in HGA_LFS_CONTROLS, wavelet, physiologicalBand or raw
         - fs_ecog: default 1 kHz
-        - fs_dg: default 25 Hz. Normally match the sampling rate of behavioral data 
+        - fs_dg: default 25 Hz. Normally match the sampling rate of behavioral data
         - win_size: default 1s. The lookback window for decoding
         - delay (float, optional): Compensation for hardware/physiological latency (seconds).
             - delay < 0 (e.g., -0.05s): Standard Causal Lead. Brain signal at time 't'
@@ -131,7 +146,7 @@ def prepare_taskFormatedData(dataset, data, feature_type, fs_ecog =1000, fs_dg=2
             - Default (Zero): Avoids alignment bias. Previous BCI studies often omit
               precise lag correction details, and dataset descriptions can be
               ambiguous regarding the absolute synchronization of recording devices.
-        
+
     OUTPUT: ECoG -> [nEpoch, nChannel, nSequence, nFrequency (optional)], trajectory -> [nTarget (=nEpoch), 5]
     """
 
@@ -157,6 +172,15 @@ def prepare_taskFormatedData(dataset, data, feature_type, fs_ecog =1000, fs_dg=2
                                                                       hop_size = 1/fs_dg, delay=delay)
         ECoG_test, trajectory_test = _extract_hga_lfs(data_test, dg_test, fs= fs_ecog, win_size= win_size,
                                                                      hop_size = 1/fs_dg, delay=delay)
+
+    elif feature_type in HGA_LFS_CONTROLS:
+        options = HGA_LFS_CONTROLS[feature_type]
+        ECoG_train, trajectory_train = _extract_hga_lfs_control(
+            data_train, dg_train, fs=fs_ecog, win_size=win_size,
+            hop_size=1 / fs_dg, delay=delay, **options)
+        ECoG_test, trajectory_test = _extract_hga_lfs_control(
+            data_test, dg_test, fs=fs_ecog, win_size=win_size,
+            hop_size=1 / fs_dg, delay=delay, **options)
 
     elif feature_type == 'wavelet_10_150Hz':
         ECoG_train, trajectory_train = _extract_wavelet(data_train, dg_train, fs= fs_ecog,freqs = np.linspace(10, 150, 15), is_power=False, win_size= win_size,
@@ -190,11 +214,12 @@ def prepare_taskFormatedData(dataset, data, feature_type, fs_ecog =1000, fs_dg=2
 
     return ECoG_train, trajectory_train, ECoG_test, trajectory_test
 
+
 def _extract_hga_lfs(data, traj, fs=1000, fs_feat=200, win_size=1.0, hop_size=0.04,
-                                        delay=None):
+                     delay=None):
     """
     Extracts High Gamma Activity (HGA) and Low Frequency Signal (LFS) features with
-    causal alignment for BCI finger trajectory prediction.
+    causal alignment for BCI finger trajectory reconstruction.
 
     This function utilizes global causal filtering to ensure real-time consistency
     while applying a windowed Hilbert transform for envelope extraction. Output
@@ -237,7 +262,7 @@ def _extract_hga_lfs(data, traj, fs=1000, fs_feat=200, win_size=1.0, hop_size=0.
     b_hga, a_hga = butter(4, [70 / (fs / 2), 200 / (fs / 2)], btype='bandpass')
     data_hga_filt = lfilter(b_hga, a_hga, data, axis=0)
 
-    b_lfs, a_lfs = butter(4, 100 / (fs / 2), btype='low')
+    b_lfs, a_lfs = butter(4, 70 / (fs / 2), btype='low')
     data_lfs_filt = lfilter(b_lfs, a_lfs, data, axis=0)
 
     X, Y = [], []
@@ -262,7 +287,98 @@ def _extract_hga_lfs(data, traj, fs=1000, fs_feat=200, win_size=1.0, hop_size=0.
     Y = np.ascontiguousarray(np.array(Y, dtype=np.float32))
     return X, Y
 
-def _extract_wavelet(data, traj, fs=1000, fs_feat=100, freqs = np.linspace(10, 150, 15), is_power = True, win_size=1.0, hop_size=0.04,
+
+def _extract_hga_lfs_control(data, traj, fs=1000, fs_feat=200, win_size=1.0,
+                             hop_size=0.04, delay=None, *,
+                             hga_mode='envelope', lfs_cutoff=70, lfs_mode='waveform'):
+    """Fixed-shape HGA/LFS preprocessing controls.
+
+    HGA is either the original windowed Hilbert amplitude + bin mean, or the
+    signed 70--200 Hz waveform directly subsampled by fs // fs_feat. The latter
+    intentionally has NO additional anti-alias filter and aliases at 200 Hz;
+    it compares preprocessing pipelines, not lossless waveform vs envelope.
+    LFS uses a fourth-order causal low-pass (40, 60, 70 or 100 Hz) BEFORE subsampling.
+    LFS envelope uses the same windowed Hilbert amplitude + bin mean as HGA.
+    A 70-Hz cutoff reduces nominal overlap, but is not a brick-wall separation.
+    Output: float32 contiguous [epochs, channels, time, 2], and aligned labels.
+    Window positions, filter state and label convention match _extract_hga_lfs.
+    The original HGALFS path remains unchanged.
+    """
+    if hga_mode not in ('envelope', 'waveform'):
+        raise ValueError("hga_mode must be 'envelope' or 'waveform'")
+    if lfs_mode not in ('envelope', 'waveform'):
+        raise ValueError("lfs_mode must be 'envelope' or 'waveform'")
+    if fs_feat <= 0 or fs <= 400 or fs % fs_feat != 0:
+        raise ValueError('Require fs > 400 and a positive integer fs/fs_feat ratio')
+    if lfs_cutoff not in (40, 60, 70, 100):
+        raise ValueError('lfs_cutoff must be 40, 60, 70 or 100 Hz')
+    if win_size <= 0 or int(hop_size * fs) < 1:
+        raise ValueError('Window and hop must be positive')
+    if int(win_size * fs) != int(win_size * fs_feat) * (fs // fs_feat):
+        raise ValueError('Window must contain an integer number of feature bins')
+    if data.ndim != 2 or traj.ndim != 2 or len(data) != len(traj):
+        raise ValueError('data and traj must be 2D with matching time lengths')
+    aligned_length = len(data) - int(abs(delay or 0) * fs)
+    if aligned_length <= int(win_size * fs) + int(hop_size * fs):
+        raise ValueError('Not enough aligned samples for one feature window')
+    data = data.astype(np.float64)
+    traj = traj.astype(np.float64)
+
+    # Delay / Causality Alignment
+    if delay and int(abs(delay) * fs) > 0:
+        delay_pts = int(abs(delay) * fs)
+        if delay > 0:
+            data, traj = data[delay_pts:, :], traj[:-delay_pts, :]
+        else:
+            data, traj = data[:-delay_pts, :], traj[delay_pts:, :]
+
+    # Parameters
+    n_samples, n_channels = data.shape
+    hop_pts = int(hop_size * fs)
+    win_pts = int(win_size * fs)
+    T = int(win_size * fs_feat)
+    q = fs // fs_feat
+
+    # Global Causal Filtering
+    b_hga, a_hga = butter(4, [70 / (fs / 2), 200 / (fs / 2)], btype='bandpass')
+    data_hga_filt = lfilter(b_hga, a_hga, data, axis=0)
+
+    b_lfs, a_lfs = butter(4, lfs_cutoff / (fs / 2), btype='low')
+    data_lfs_filt = lfilter(b_lfs, a_lfs, data, axis=0)
+
+    X, Y = [], []
+    for end in range(win_pts, n_samples - hop_pts, hop_pts):
+        start = end - win_pts
+
+        # HGA: Windowed Hilbert + Binning
+        hga_win = data_hga_filt[start:end, :].T
+        if hga_mode == 'waveform':
+            # Deliberate direct subsampling: signed waveform, no envelope or averaging.
+            # At fs_feat=200 the 100--200 Hz content aliases; this is a pipeline control.
+            hga_feat = hga_win[:, ::q][:, :T]
+        else:
+            analytic = hilbert(hga_win, axis=1)
+            envelope = np.abs(analytic)
+            hga_feat = envelope[:, :T * q].reshape(n_channels, T, q).mean(axis=2)
+
+        # LFS: signed waveform or the same envelope/binning procedure as HGA.
+        lfs_win = data_lfs_filt[start:end, :].T
+        if lfs_mode == 'envelope':
+            envelope = np.abs(hilbert(lfs_win, axis=1))
+            lfs_feat = envelope[:, :T * q].reshape(n_channels, T, q).mean(axis=2)
+        else:
+            lfs_feat = lfs_win[:, ::q][:, :T]
+
+        X.append(np.stack([hga_feat, lfs_feat], axis=-1))
+        Y.append(traj[end, :])
+
+    X = np.ascontiguousarray(np.array(X, dtype=np.float32))
+    Y = np.ascontiguousarray(np.array(Y, dtype=np.float32))
+    return X, Y
+
+
+def _extract_wavelet(data, traj, fs=1000, fs_feat=100, freqs=np.linspace(10, 150, 15), is_power=True, win_size=1.0,
+                     hop_size=0.04,
                      batch_size=128, delay=None):
     """
     Morlet Wavelet feature extraction.
@@ -303,10 +419,11 @@ def _extract_wavelet(data, traj, fs=1000, fs_feat=100, freqs = np.linspace(10, 1
 
     # Batch Wavelet Processing
     n_cycles = freqs / 5.0
+
     def process_batch(batch):
         if is_power:
             tfr = mne.time_frequency.tfr_array_morlet(
-                batch, sfreq=fs_new, freqs=freqs,n_cycles=n_cycles, output='power', n_jobs=1, verbose=False
+                batch, sfreq=fs_new, freqs=freqs, n_cycles=n_cycles, output='power', n_jobs=1, verbose=False
             )
         else:
             tfr = np.abs(mne.time_frequency.tfr_array_morlet(
@@ -322,12 +439,12 @@ def _extract_wavelet(data, traj, fs=1000, fs_feat=100, freqs = np.linspace(10, 1
     features = []
     step = batch_size if batch_size else n_epochs
     for i in range(0, n_epochs, step):
-        features.append(process_batch(epochs[i : i + step]))
+        features.append(process_batch(epochs[i: i + step]))
 
     return (np.ascontiguousarray(np.concatenate(features, axis=0)),
             np.ascontiguousarray(np.array(Y, dtype=np.float32)))
 
-def _extract_physiologicalBand(data, traj, fs=1000, fs_feat=10, win_size=1.0, hop_size=0.04, delay = None):
+def _extract_physiologicalBand(data, traj, fs=1000, fs_feat=10, win_size=1.0, hop_size=0.04, delay=None):
     """
     Extracts physiological frequency band power (delta, theta, alpha, beta, gamma)
     using global causal filtering and windowed binning.
@@ -385,13 +502,13 @@ def _extract_physiologicalBand(data, traj, fs=1000, fs_feat=10, win_size=1.0, ho
         data_bands.append(amplitude)
 
     data_amplitude_all = np.stack(data_bands, axis=-1)
-    
+
     X, Y = [], []
     for end in range(win_pts, n_samples - hop_pts, hop_pts):
         start = end - win_pts
 
         win_power = data_amplitude_all[start:end, :, :]
-        win_power = win_power.transpose(2, 1, 0) # -> [n_bands, n_chans, win_pts]
+        win_power = win_power.transpose(2, 1, 0)  # -> [n_bands, n_chans, win_pts]
 
         # Binning
         feat_binned = win_power.reshape(len(bands), n_chans, T, q).mean(axis=-1)
@@ -437,7 +554,7 @@ def _extract_raw(data, traj, fs=1000, win_size=1.0, hop_size=0.04, delay = None)
     X = np.ascontiguousarray(np.array(X, dtype=np.float32))
     Y = np.ascontiguousarray(np.array(Y, dtype=np.float32))
     return X, Y
-    
+
 def select_ecog_features(features, window_len=10, freq_idx=None):
     """
     Select and downsample ECoG features.

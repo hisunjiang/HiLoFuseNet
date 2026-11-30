@@ -1,0 +1,13 @@
+* text=auto
+*.py text eol=lf
+*.slurm text eol=lf
+*.m text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.ipynb text eol=lf
+*.yml text eol=lf
+*.npy binary
+*.npz binary
+*.pdf binary
+*.png binary
+*.mp4 binary

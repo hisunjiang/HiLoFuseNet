@@ -6,7 +6,7 @@
 %
 % DEPENDENCE:
 %   FieldTrip toolbox: fieldtrip-20230926
-%   
+%
 % REFERENCE:
 %   [1] Miller, Kai J. "A library of human electrocorticographic data and analyses." Nature human behaviour 3.11 (2019): 1225-1235.
 %   [2] Miller, Kai J., et al. "Human motor cortical activity is selectively phase-entrained on underlying rhythms." (2012): e1002655.
@@ -17,16 +17,14 @@ close all
 clear
 
 fs = 1000;
-
-% locate your data folder
-dataLoc = './data/Stanford/';
+dataLoc = '../data/Stanford/'; % locate the 'data' folder when u downloaded the dataset
 subCode = {'bp', 'cc', 'ht','jc','jp','mv','wc','wm','zt'}; % subject code. Each subject has a folder under their code name.
 
 % set configurations for data visualization
 cfg = [];
-cfg.viewmode = 'vertical';  
-cfg.blocksize = 10;   
-cfg.ylim = [-150, 150];  
+cfg.viewmode = 'vertical';
+cfg.blocksize = 10;
+cfg.ylim = [-150, 150];
 cfg.preproc.demean = 'no';
 cfg.preproc.lpfilter = 'yes';
 cfg.preproc.lpfreq = 100;
@@ -35,10 +33,10 @@ cfg.preproc.hpfreq = 1;
 
 for iS = 1:numel(subCode)
     load([dataLoc, subCode{iS},'\', subCode{iS}, '_fingerflex.mat']);
-    
+
     % change the unit
     data = data'*0.0298;
-    
+
     % band stop filtering
     data = ft_preproc_bandstopfilter(data, fs,[59.5 60.5], 3, 'but','onepass');
     data = ft_preproc_bandstopfilter(data, fs,[119.5, 120.5], 3, 'but','onepass');
@@ -57,9 +55,9 @@ for iS = 1:numel(subCode)
     % Below is the removed channels
     % 'mv': {'ch40'}
     % 'jp': {'ch31','ch32','ch37'}
-    
+
     idx = find(ismember(datav.label, visual_badchannel));
-    data(idx, :) = [];     
+    data(idx, :) = [];
     channelName(idx) = [];
 
     % CAR
@@ -69,4 +67,3 @@ for iS = 1:numel(subCode)
     fprintf('\n subject%d: done!\n', iS)
     save(['./preprocessed_data/Stanford/', subCode{iS},'.mat'], 'data', 'flex','fs', 'channelName')
 end
-

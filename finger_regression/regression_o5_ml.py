@@ -10,7 +10,7 @@ import os
 import numpy as np
 import pickle
 
-from models.prepareDataset import Scaler3D, Scaler4D, prepare_taskFormatedData, select_ecog_features
+from models.legacy.prepareDataset import Scaler3D, Scaler4D, prepare_taskFormatedData, select_ecog_features
 from models.bttr.bttr import *
 from models.hopls.hopls import *
 from sklearn.cross_decomposition import PLSRegression
@@ -29,10 +29,10 @@ parser.add_argument('--dataset', type=str, default='BCIIV',
 parser.add_argument('--decoder', type=str, default='PLS',
                     help='Decoder type')
 parser.add_argument('--win_size', type=float, default=1,
-                    help='lookback window') 
+                    help='lookback window')
 parser.add_argument('--subject', type=str, help='Subject name')
 
-                    
+
 args = parser.parse_args()
 
 dataset = args.dataset
@@ -54,11 +54,11 @@ elif decoder in ['DeepFingerNet']:
 
 elif decoder in ['eBTTR']:
     feature_type = 'physiologicalBand'
-    
+
 elif decoder in ['EEGNet']:
     feature_type = 'raw'
 else:pass
-    
+
 save_root = 'results/o5/varyingWindow/'
 os.makedirs(save_root, exist_ok=True)
 
@@ -72,7 +72,7 @@ def pearson_correlation_scorer(y_true, y_pred):
         else:
             correlations.append(0)
     return np.mean(correlations)
-    
+
 # metadata for different datasets
 datasets = {
     "BCIIV": {
@@ -112,7 +112,7 @@ if ECoG_train.ndim == 4:
 
 elif ECoG_train.ndim == 3:
     norm = Scaler3D()
-    
+
 norm.fit(ECoG_train)
 ECoG_train = norm.transform(ECoG_train)
 ECoG_val = norm.transform(ECoG_val)
@@ -129,7 +129,7 @@ trajectory_test = (trajectory_test - mean_traj) / std_traj
 
 if decoder == 'PLS':
     ##### Required input dimension: [trial, channel * time * frequency]
-    
+
     ECoG_train = select_ecog_features(ECoG_train, window_len=10, freq_idx=None)
     ECoG_val = select_ecog_features(ECoG_val, window_len=10, freq_idx=None)
     ECoG_test = select_ecog_features(ECoG_test, window_len=10, freq_idx=None)
@@ -160,11 +160,11 @@ if decoder == 'PLS':
 
 elif decoder == 'NPLS':
     ##### Required input dimension: [trial, channel, time, frequency]
-    
+
     ECoG_train = select_ecog_features(ECoG_train, window_len=10, freq_idx=None)
     ECoG_val = select_ecog_features(ECoG_val, window_len=10, freq_idx=None)
     ECoG_test = select_ecog_features(ECoG_test, window_len=10, freq_idx=None)
-    
+
     X_train = tl.tensor(ECoG_train)
     X_val = tl.tensor(ECoG_val)
     X_test = tl.tensor(ECoG_test)
@@ -192,10 +192,10 @@ elif decoder == 'NPLS':
     best_model = CP_PLSR(n_components=best_R)
     best_model.fit(X_train, y_train)
     y_pred = best_model.predict(X_test)
-    
+
 elif decoder == 'HOPLS':
     ##### Required input dimension: [trial, channel, time * frequency]
-    
+
     ECoG_train = select_ecog_features(ECoG_train, window_len=10, freq_idx=None)
     ECoG_val = select_ecog_features(ECoG_val, window_len=10, freq_idx=None)
     ECoG_test = select_ecog_features(ECoG_test, window_len=10, freq_idx=None)
@@ -229,7 +229,7 @@ elif decoder == 'HOPLS':
 
 elif decoder == 'eBTTR':
     ##### Required input dimension: [trial, channel, time, frequency]
-    
+
     ECoG_train = np.transpose(ECoG_train, (0, 1, 3, 2))
     ECoG_val = np.transpose(ECoG_val, (0, 1, 3, 2))
     ECoG_test = np.transpose(ECoG_test, (0, 1, 3, 2))
@@ -257,7 +257,7 @@ elif decoder == 'eBTTR':
 
 elif decoder == 'RF':
     ##### Required input dimension: [trial, channel * time * frequency]
-    
+
     ECoG_train = select_ecog_features(ECoG_train, window_len=10, freq_idx=None)
     ECoG_val = select_ecog_features(ECoG_val, window_len=10, freq_idx=None)
     ECoG_test = select_ecog_features(ECoG_test, window_len=10, freq_idx=None)
@@ -266,7 +266,7 @@ elif decoder == 'RF':
     ECoG_train_flat = ECoG_train.reshape(ECoG_train.shape[0], -1)
     ECoG_val_flat = ECoG_val.reshape(ECoG_val.shape[0], -1)
     ECoG_test_flat = ECoG_test.reshape(ECoG_test.shape[0], -1)
-    
+
     # create PredefinedSplit
     X_combined = np.vstack((ECoG_train_flat, ECoG_val_flat))
     y_combined = np.vstack((trajectory_train, trajectory_val))
@@ -289,10 +289,10 @@ elif decoder == 'RF':
     custom_scorer = make_scorer(pearson_correlation_scorer, greater_is_better=True)
     grid_search = GridSearchCV(
         estimator=rf,
-        param_grid=param_grid, 
-        cv=ps,              
+        param_grid=param_grid,
+        cv=ps,
         scoring=custom_scorer,
-        verbose=0,       
+        verbose=0,
         n_jobs=-1
     )
 
@@ -300,13 +300,13 @@ elif decoder == 'RF':
     grid_search.fit(X_combined, y_combined)
     best_rf = grid_search.best_estimator_
     y_pred = best_rf.predict(ECoG_test_flat)
-    
+
 # test
 corr_test = []
 for i in range(y_pred.shape[1]):
     corr, _ = pearsonr(y_pred[:, i], trajectory_test[:, i])
     corr_test.append(corr)
-    
+
 corr_mean = np.mean(corr_test)
 corr_test_str = ", ".join([f"{c:.4f}" for c in corr_test])
 print(f"subject{sub}: test corr = {corr_test_str}, mean = {corr_mean:.4f}\n", flush=True)

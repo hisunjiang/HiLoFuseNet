@@ -1,0 +1,12 @@
+# Install a hardware-compatible PyTorch build first. Versions are not a lockfile.
+torch
+numpy
+scipy
+scikit-learn
+mne
+h5py
+tensorly
+numba
+matplotlib
+pandas
+pyriemann
