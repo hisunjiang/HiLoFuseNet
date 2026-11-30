@@ -2,7 +2,7 @@
 
 This is the official repository for the paper **“HiLoFuseNet: A Compact High-Gamma and Low-Frequency ECoG Feature Fusion Network for Continuous Finger Trajectory Decoding”**, providing the PyTorch implementation and experiment code.
 
-**The main model in the revised version is `HiLoFuseNet_GatedConcat`**, implemented in `finger_regression/models/nn_regressors.py`.
+**The main model is `HiLoFuseNet_GatedConcat`**, implemented in `finger_regression/models/nn_regressors.py`.
 
 ## Changes since the TechRxiv version
 
